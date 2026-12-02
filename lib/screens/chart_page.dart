@@ -3,6 +3,7 @@ import 'package:fl_chart/fl_chart.dart';
 import '../models/transaction.dart';
 import '../services/transaction_service.dart';
 import '../state/app_state.dart';
+import '../demo/demo_store.dart';
 
 class ChartPage extends StatefulWidget {
   const ChartPage({super.key});
@@ -15,7 +16,7 @@ class _ChartPageState extends State<ChartPage> {
   final _service = TransactionService();
   late Future<List<Transaction>> _transactions;
 
-  DateTime _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month);
+  DateTime _selectedMonth = initialMonth();
 
   List<DateTime> get _months => List.generate(
     12,
@@ -44,6 +45,17 @@ class _ChartPageState extends State<ChartPage> {
   void initState() {
     super.initState();
     _transactions = _service.getTransactions();
+    dataVersionNotifier.addListener(_reload);
+  }
+
+  void _reload() => setState(() {
+        _transactions = _service.getTransactions();
+      });
+
+  @override
+  void dispose() {
+    dataVersionNotifier.removeListener(_reload);
+    super.dispose();
   }
 
   Map<String, double> _buildTotals(List<Transaction> txns) {
@@ -61,6 +73,9 @@ class _ChartPageState extends State<ChartPage> {
   }
 
   String _fmt(double amount) {
+    if (kDemo) {
+      return 'Rp ${amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')}';
+    }
     String val = amount.toStringAsFixed(
       amount.truncateToDouble() == amount ? 0 : 2,
     );

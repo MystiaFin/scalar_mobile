@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/transaction.dart';
 import '../services/transaction_service.dart';
+import '../demo/demo_store.dart';
 
 class TransactionRow extends StatelessWidget {
   final Transaction transaction;
@@ -34,6 +35,13 @@ class TransactionRow extends StatelessWidget {
   }
 
   String _formatAmount(double amount, bool isExpense) {
+    if (kDemo) {
+      final v = amount.toStringAsFixed(0).replaceAllMapped(
+            RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+            (m) => '${m[1]}.',
+          );
+      return isExpense ? '-Rp $v' : '+Rp $v';
+    }
     String val = amount.toStringAsFixed(
       amount.truncateToDouble() == amount ? 0 : 2,
     );
@@ -94,12 +102,25 @@ class TransactionRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    transaction.category,
-                    style: TextStyle(
-                      color: colors.onSurface.withOpacity(0.5),
-                      fontSize: 12,
-                    ),
+                  Row(
+                    children: [
+                      Text(
+                        transaction.category,
+                        style: TextStyle(
+                          color: colors.onSurface.withOpacity(0.5),
+                          fontSize: 12,
+                        ),
+                      ),
+                      if (!transaction.confirmed) ...[
+                        const SizedBox(width: 6),
+                        Icon(Icons.auto_awesome,
+                            size: 12, color: colors.tertiary),
+                        const SizedBox(width: 2),
+                        Text('AI guess',
+                            style: TextStyle(
+                                fontSize: 11, color: colors.tertiary)),
+                      ],
+                    ],
                   ),
                 ],
               ),

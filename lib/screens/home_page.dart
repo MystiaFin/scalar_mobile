@@ -3,6 +3,7 @@ import '../state/app_state.dart';
 import '../services/transaction_service.dart';
 import '../models/transaction.dart';
 import '../widgets/transaction_card.dart';
+import '../demo/demo_store.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -15,7 +16,7 @@ class _HomePageState extends State<HomePage> {
   final _service = TransactionService();
   late Future<List<Transaction>> _transactions;
 
-  DateTime _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month);
+  DateTime _selectedMonth = initialMonth();
 
   static const _allCategories = [
     'food & drink', 'transport', 'utilities',
@@ -28,11 +29,101 @@ class _HomePageState extends State<HomePage> {
     _transactions = _service.getTransactions();
     // Rebuild whenever ChartPage (or anything else) changes the filter
     categoryFilterNotifier.addListener(_onFilterChanged);
+    dataVersionNotifier.addListener(_reload);
+  }
+
+  void _reload() => setState(() {
+        _transactions = _service.getTransactions();
+      });
+
+  Future<void> _syncFromEmail() async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const AlertDialog(
+        content: Row(
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(width: 20),
+            Expanded(
+              child: Text('Reading new bank & e-wallet emails\n'
+                  'and categorising with AI...'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final found = await DemoStore.instance.syncFromEmail();
+    if (!mounted) return;
+    Navigator.pop(context);
+    if (found > 0) {
+      setState(() => _selectedMonth =
+          DateTime(DateTime.now().year, DateTime.now().month));
+      dataVersionNotifier.value++;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(found > 0
+          ? '$found new transactions imported from Gmail'
+          : 'Inbox is up to date. No new receipts.'),
+    ));
+  }
+
+  String _fmt(double v) => 'Rp ${v.toStringAsFixed(0).replaceAllMapped(
+        RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+        (m) => '${m[1]}.',
+      )}';
+
+  Widget _buildSummary(List<Transaction> txns) {
+    final colors = Theme.of(context).colorScheme;
+    double income = 0, expense = 0;
+    for (final t in txns) {
+      t.isExpense ? expense += t.amount : income += t.amount;
+    }
+    final pending = txns.where((t) => !t.confirmed).length;
+    Widget tile(String label, String value, Color color) => Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: colors.onSurface.withOpacity(0.6))),
+              const SizedBox(height: 4),
+              Text(value,
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold, color: color, fontSize: 15)),
+            ],
+          ),
+        );
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Row(children: [
+              tile('Income', _fmt(income), colors.primary),
+              tile('Expenses', _fmt(expense), colors.error),
+            ]),
+            if (pending > 0) ...[
+              const SizedBox(height: 12),
+              Row(children: [
+                Icon(Icons.auto_awesome, size: 16, color: colors.tertiary),
+                const SizedBox(width: 6),
+                Text('$pending AI-categorised, tap to review',
+                    style: TextStyle(fontSize: 12, color: colors.tertiary)),
+              ]),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   void dispose() {
     categoryFilterNotifier.removeListener(_onFilterChanged);
+    dataVersionNotifier.removeListener(_reload);
     super.dispose();
   }
 
@@ -178,6 +269,12 @@ class _HomePageState extends State<HomePage> {
           },
         ),
         actions: [
+          if (kDemo)
+            IconButton(
+              tooltip: 'Sync from email',
+              icon: const Icon(Icons.mark_email_unread_outlined),
+              onPressed: _syncFromEmail,
+            ),
           IconButton(
             tooltip: 'Filter by category',
             icon: Badge(
@@ -205,14 +302,13 @@ class _HomePageState extends State<HomePage> {
           final grouped = _groupByDate(filtered);
           return ListView(
             children: [
+              _buildSummary(filtered),
               for (final entry in grouped.entries) ...[
                 _buildDateHeader(entry.key),
                 for (final t in entry.value)
                   TransactionRow(
                     transaction: t,
-                    onChanged: () => setState(() {
-                      _transactions = _service.getTransactions();
-                    }),
+                    onChanged: () => dataVersionNotifier.value++,
                   ),
               ],
             ],

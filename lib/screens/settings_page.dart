@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'theme_selection_page.dart';
+import '../demo/demo_store.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -80,6 +81,43 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  Widget _buildDemoSection() {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionLabel('Connections'),
+        const SizedBox(height: 4),
+        const ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.mail_outline),
+          title: Text('Gmail'),
+          subtitle: Text('demo.user@gmail.com · read-only receipts'),
+          trailing: Icon(Icons.check_circle, color: Colors.green),
+        ),
+        const ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.memory),
+          title: Text('AI categoriser'),
+          subtitle: Text('Local LLM · runs on your own server'),
+          trailing: Icon(Icons.check_circle, color: Colors.green),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: colors.tertiary.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            'Demo mode: sample data, no server or real email needed.',
+            style: TextStyle(fontSize: 12, color: colors.tertiary),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildAppearanceSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -108,7 +146,7 @@ class _SettingsPageState extends State<SettingsPage> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          _buildApiSection(),
+          kDemo ? _buildDemoSection() : _buildApiSection(),
           const SizedBox(height: 32),
           const Divider(),
           const SizedBox(height: 24),
